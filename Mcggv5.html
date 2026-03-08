@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <title>MCGG ANCHOR V5</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --accent: #38bdf8;
+            --danger: #ef4444;
+            --anchor: #f59e0b;
+            --text: #f1f5f9;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            user-select: none;
+        }
+
+        #app {
+            width: 100%;
+            max-width: 400px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .prediction-box {
+            background: linear-gradient(135deg, #0ea5e9, #2563eb);
+            padding: 15px;
+            border-radius: 15px;
+            text-align: center;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+        }
+
+        .prediction-box p { margin: 0; font-size: 0.9rem; opacity: 0.9; }
+        .prediction-box h2 { margin: 5px 0 0; font-size: 1.8rem; letter-spacing: 1px; }
+
+        .player-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .player-card {
+            background: var(--card-bg);
+            padding: 15px;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            border: 2px solid transparent;
+            transition: 0.2s;
+        }
+
+        .player-card.cooldown { opacity: 0.4; border-color: gray; }
+        .player-card.anchor { border-color: var(--anchor); background: #2d2613; }
+        .player-card.dead { display: none; }
+        
+        .player-name { font-weight: bold; font-size: 1.1rem; margin-bottom: 10px; }
+
+        .actions {
+            display: flex;
+            gap: 10px;
+            width: 100%;
+        }
+
+        .actions button {
+            flex: 1;
+            padding: 8px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            color: white;
+            cursor: pointer;
+        }
+
+        .btn-anchor { background: var(--anchor); }
+        .btn-dead { background: var(--danger); }
+        .btn-last {
+            width: 100%;
+            margin-top: 15px;
+            padding: 12px;
+            background: var(--accent);
+            border: none;
+            border-radius: 10px;
+            font-weight: bold;
+            color: #0f172a;
+        }
+
+        .footer-tools {
+            margin-top: 25px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn-tool {
+            flex: 1;
+            padding: 10px;
+            background: #334155;
+            color: white;
+            border: none;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app">
+    <header>
+        <h1 style="font-size: 1.2rem; color: var(--accent);">MCGG ANCHOR SNIPER V5</h1>
+    </header>
+
+    <div class="prediction-box">
+        <p>PREDIKSI LAWAN</p>
+        <h2 id="next-op">MENUNGGU DATA</h2>
+    </div>
+
+    <div id="player-grid" class="player-grid"></div>
+
+    <div class="footer-tools">
+        <button class="btn-tool" onclick="resetCD()">New Round</button>
+        <button class="btn-tool" onclick="location.reload()" style="background: #991b1b;">Reset Match</button>
+    </div>
+</div>
+
+<script>
+    // Inisialisasi 7 Pemain (Lawan)
+    let players = [];
+    for(let i=1; i<=7; i++) {
+        players.push({ id: i, name: 'PLAYER ' + i, status: 'active', cd: 0 });
+    }
+
+    function render() {
+        const grid = document.getElementById('player-grid');
+        grid.innerHTML = '';
+
+        players.forEach(p => {
+            if(p.status === 'dead') return;
+
+            const card = document.createElement('div');
+            card.className = `player-card ${p.cd > 0 ? 'cooldown' : ''} ${p.status === 'anchor' ? 'anchor' : ''}`;
+            
+            card.innerHTML = `
+                <div class="player-name">${p.name}</div>
+                <div class="actions">
+                    <button class="btn-anchor" onclick="toggleAnchor(${p.id})">⚓</button>
+                    <button class="btn-dead" onclick="kill(${p.id})">💀</button>
+                </div>
+                <button class="btn-last" onclick="setLast(${p.id})">BARU DILAWAN</button>
+            `;
+            grid.appendChild(card);
+        });
+        calculate();
+    }
+
+    function toggleAnchor(id) {
+        const p = players.find(x => x.id === id);
+        p.status = (p.status === 'anchor') ? 'active' : 'anchor';
+        render();
+    }
+
+    function kill(id) {
+        if(confirm('Eliminasi pemain ini?')) {
+            players.find(x => x.id === id).status = 'dead';
+            render();
+        }
+    }
+
+    function setLast(id) {
+        // Pemain yang baru dilawan dilarang muncul selama 3 ronde
+        players.find(x => x.id === id).cd = 4; 
+        resetCD(); // Otomatis maju ke ronde berikutnya
+    }
+
+    function resetCD() {
+        players.forEach(p => {
+            if(p.cd > 0) p.cd--;
+        });
+        render();
+    }
+
+    function calculate() {
+        // Logika V5: Bukan yang cooldown, bukan yang anchor, bukan yang mati
+        const targets = players.filter(p => p.status === 'active' && p.cd === 0);
+        const display = document.getElementById('next-op');
+        
+        if(targets.length === 0) {
+            display.innerText = "MIRROR / BOT";
+        } else {
+            display.innerText = targets.map(t => t.name).join(" / ");
+        }
+    }
+
+    render();
+</script>
+
+</body>
+</html>
